@@ -1,6 +1,1130 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bornes Chambéry</title><style>
-:root{font-family:'Segoe UI',Arial,sans-serif;color:#172b35;background:#f5f7fb}*{box-sizing:border-box}body{margin:0}header{background:#243b68;color:white;padding:24px}header .wrap,main{max-width:1050px;margin:auto}.tag{display:inline-block;background:#e4eafc;color:#344b84;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700}header .tag{background:#52679b;color:white}h1{font-size:26px;margin:10px 0 4px}header p{margin:0;color:#dce6ff}main{padding:22px;display:grid;grid-template-columns:1.4fr 1fr;gap:20px}section{background:white;border:1px solid #e4e8f0;border-radius:14px;padding:22px;box-shadow:0 4px 14px #1c33520b}h2{margin:0 0 14px;font-size:20px}.cards{display:grid;gap:13px}.card{border:1px solid #e0e7ee;border-radius:12px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px}.card h3{margin:0 0 5px;font-size:18px}.card small{color:#637282}.available{color:#15734b;font-weight:700}.busy{color:#a4630c;font-weight:700}button{border:0;background:#5267b6;color:white;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button.secondary{background:#eaf0fc;color:#344b84}label{display:block;font-size:13px;font-weight:700;margin:14px 0 5px}input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px}.notice{background:#fff3d6;border:1px solid #e8d29c;padding:11px;border-radius:9px;color:#775719;font-size:13px;margin:0 0 16px}.res{padding:12px 0;border-bottom:1px solid #eee}.res small{display:block;color:#667}.res button{padding:6px 9px;background:#a83e3e;margin-top:7px}#msg{min-height:22px;color:#176943}footer{max-width:1050px;margin:0 auto;padding:0 22px 24px;color:#667;font-size:12px}@media(max-width:720px){main{grid-template-columns:1fr;padding:14px}header{padding:20px}.card{align-items:flex-start}h1{font-size:22px}}
-</style></head><body><header><div class="wrap"><span class="tag">Agence de Chambéry · Projet Teams</span><h1>Réservation des bornes électriques</h1><p>Places 35, 36 et 37 · Réservation rapide depuis votre téléphone</p></div></header><main><section><h2>⚡ Disponibilité des places</h2><p class="notice"><strong>Prototype GitHub :</strong> données locales de démonstration. Pour la synchronisation entre collègues, connecter Power Apps et SharePoint (voir README).</p><div class="cards" id="cards"></div></section><section><h2>Nouvelle réservation</h2><form id="form"><label for="place">Place de recharge</label><select id="place"><option>35</option><option>36</option><option>37</option></select><label for="name">Collaborateur</label><input id="name" placeholder="Votre nom" required maxlength="80"><label for="date">Date</label><input type="date" id="date" required><div class="twocol"><div><label for="start">Début</label><input type="time" id="start" value="09:00" required></div><div><label for="end">Fin</label><input type="time" id="end" value="10:00" required></div></div><p><button type="submit">Confirmer la réservation</button></p></form><div id="msg" role="status" aria-live="polite"></div><h2>Réservations du jour</h2><div id="list"></div></section></main><footer>Maquette fonctionnelle locale · Aucune authentification Microsoft 365 dans cette version.</footer><script>
-const $=id=>document.getElementById(id),key='bornes_chambery_demo_v3';let items=[];try{items=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(items))items=[]}catch{items=[]}const localDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};$('date').value=localDate();$('date').min=localDate();const save=()=>localStorage.setItem(key,JSON.stringify(items));function render(){const date=$('date').value;$('cards').replaceChildren();$('list').replaceChildren();for(const p of ['35','36','37']){const count=items.filter(x=>x.place===p&&x.date===date).length;const box=document.createElement('article');box.className='card';const div=document.createElement('div');const h=document.createElement('h3');h.textContent='Place '+p;const s=document.createElement('div');s.className=count?'busy':'available';s.textContent=count?`${count} réservation(s) ce jour`:'Disponible sur les créneaux libres';const note=document.createElement('small');note.textContent='Borne de recharge · Chambéry';div.append(h,s,note);const b=document.createElement('button');b.className='secondary';b.textContent='Réserver';b.onclick=()=>{$('place').value=p;$('name').focus()};box.append(div,b);$('cards').append(box)}const daily=items.filter(x=>x.date===date).sort((a,b)=>a.start.localeCompare(b.start));for(const x of daily){const a=document.createElement('article');a.className='res';const strong=document.createElement('strong');strong.textContent=`Place ${x.place} · ${x.start}–${x.end}`;const small=document.createElement('small');small.textContent=x.name;const b=document.createElement('button');b.textContent='Annuler';b.onclick=()=>{items=items.filter(y=>y.id!==x.id);save();render()};a.append(strong,small,b);$('list').append(a)}if(!daily.length)$('list').textContent='Aucune réservation pour cette date.'}
-$('date').addEventListener('change',render);$('form').addEventListener('submit',e=>{e.preventDefault();const place=$('place').value,name=$('name').value.trim(),date=$('date').value,start=$('start').value,end=$('end').value;if(!name||date<localDate()||start>=end){$('msg').textContent='Vérifiez les informations et les horaires.';return}if(items.some(x=>x.place===place&&x.date===date&&start<x.end&&end>x.start)){$('msg').textContent='Créneau déjà réservé sur cette place.';return}items.push({id:crypto.randomUUID(),place,name,date,start,end});save();$('msg').textContent='Réservation enregistrée sur ce navigateur.';render()});render();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Réservation de bornes électriques / Agence de Chambéry</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base styles engineered for iframe / Google Sites isolation */
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Live indicator pulse */
+    @keyframes livePulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+      }
+      70% {
+        box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+      }
+    }
+    .live-dot {
+      animation: livePulse 2.2s infinite;
+    }
+
+    /* Modal transition helpers */
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(3px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- =====================================================================
+       TOP APPLICATION BAR
+  ====================================================================== -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-sm">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+      <!-- Title & Location -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold text-lg shrink-0 shadow-sm">
+          ⚡
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base md:text-lg font-bold tracking-tight text-white leading-snug truncate">
+            Réservation de bornes électriques / Agence de Chambéry
+          </h1>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-300">
+            <span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+              <span>Sous-sol • Place 35, 36 &amp; 37</span>
+            </span>
+            <span class="text-slate-600 hidden xs:inline">•</span>
+            <span id="liveClock" class="font-mono text-slate-300">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Identity Trigger -->
+      <button
+        type="button"
+        onclick="openUserModal()"
+        class="shrink-0 flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-750 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold text-white transition cursor-pointer"
+        title="Modifier votre identité"
+      >
+        <span id="userAvatar" class="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-extrabold">
+          ?
+        </span>
+        <span id="currentUserDisplay" class="max-w-[125px] sm:max-w-[170px] truncate">
+          Saisir votre nom
+        </span>
+        <span class="text-slate-400 text-[11px]">✏️</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MAIN CONTAINER
+  ====================================================================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- Toast Notification Banner -->
+    <div
+      id="toastBanner"
+      role="status"
+      aria-live="polite"
+      class="hidden fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5"
+    >
+      <span id="toastIcon" class="text-base shrink-0">✅</span>
+      <span id="toastMessage" class="leading-snug">Notification</span>
+    </div>
+
+    <!-- QUICK ACTIONS BAR (PAYBYPHONE / EASYPARK STYLE) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Active Session Status -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="sessionIconBox" class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-lg shrink-0">
+            🔌
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Votre session actuelle
+            </p>
+            <p id="activeSessionText" class="text-xs sm:text-sm font-bold text-slate-800 truncate">
+              Aucune charge en cours sur Place 35, 36 ou 37
+            </p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <!-- Release Early Button (shown when user has an active session) -->
+          <button
+            type="button"
+            id="releaseEarlyBtn"
+            onclick="releaseMyCurrentBooking()"
+            class="hidden flex-1 sm:flex-none bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>⏹️</span>
+            <span>Libérer ma place maintenant</span>
+          </button>
+
+          <!-- Quick 2h Booking Button -->
+          <button
+            type="button"
+            id="quickBookBtn"
+            onclick="quickBook2Hours()"
+            class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>⚡</span>
+            <span>Réserver 2h dès que possible</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABS & CUSTOM RESERVATION TRIGGER -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="inline-flex bg-slate-200/90 p-1 rounded-xl">
+        <button
+          type="button"
+          id="tabBtnPlanning"
+          onclick="switchTab('planning')"
+          class="px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer"
+        >
+          📅 Planning
+        </button>
+        <button
+          type="button"
+          id="tabBtnLive"
+          onclick="switchTab('live')"
+          class="px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+        >
+          ⚡ État en direct (3 bornes)
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onclick="openBookingModal()"
+        class="bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+      >
+        <span>+</span>
+        <span>Nouvelle réservation</span>
+      </button>
+    </div>
+
+    <!-- =====================================================================
+         DEFAULT VIEW: PLANNING + 5 WORKING DAYS NAVIGATION BAR ABOVE IT
+    ====================================================================== -->
+    <section id="viewPlanning" class="space-y-3">
+
+      <!-- 5 NEXT WORKING DAYS BAR (MONDAY TO FRIDAY ONLY) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+        <div class="flex items-center justify-between gap-2 mb-2 px-0.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            5 prochains jours ouvrés (Lun – Ven)
+          </span>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              id="prevDayBtn"
+              onclick="stepBusinessDay(-1)"
+              class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-35 disabled:pointer-events-none text-slate-700 font-bold text-sm flex items-center justify-center transition cursor-pointer"
+              title="Jour ouvré précédent"
+              aria-label="Jour ouvré précédent"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              id="nextDayBtn"
+              onclick="stepBusinessDay(1)"
+              class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-35 disabled:pointer-events-none text-slate-700 font-bold text-sm flex items-center justify-center transition cursor-pointer"
+              title="Jour ouvré suivant"
+              aria-label="Jour ouvré suivant"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 Compact Day Buttons -->
+        <div id="businessDaysBar" class="grid grid-cols-5 gap-1.5 sm:gap-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- 30-MINUTE INCREMENT PLANNING GRID (07h00 TO 20h00) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="planningHeaderTitle" class="text-sm font-bold text-slate-900">
+              Planning du jour
+            </h2>
+            <p class="text-[11px] text-slate-500">
+              Créneaux de 30 minutes (07h00 – 20h00) • Cliquez sur un créneau libre pour réserver
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+            <span class="inline-flex items-center gap-1">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400"></span> Libre
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span> Vous
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span> Occupé
+            </span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse min-w-[500px]">
+            <thead>
+              <tr class="bg-slate-100/90 text-slate-700 text-xs font-bold border-b border-slate-200">
+                <th class="py-2.5 px-3 text-left w-24 border-r border-slate-200">Créneau</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200">Place 35</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200">Place 36</th>
+                <th class="py-2.5 px-2 text-center">Place 37</th>
+              </tr>
+            </thead>
+            <tbody id="planningTableBody" class="divide-y divide-slate-100 text-xs">
+              <!-- Rows generated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECONDARY VIEW: LIVE STATUS OF THE 3 CHARGERS (PLACE 35, 36, 37)
+    ====================================================================== -->
+    <section id="viewLive" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">État en direct des bornes (Sous-sol)</h2>
+            <p class="text-[11px] text-slate-500">Disponibilité instantanée pour aujourd'hui</p>
+          </div>
+          <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+            Temps réel
+          </span>
+        </div>
+
+        <div id="liveCardsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Live cards generated dynamically -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 text-center text-[11px] text-slate-400">
+    Réservation de bornes électriques / Agence de Chambéry • Place 35, Place 36 &amp; Place 37
+  </footer>
+
+  <!-- =====================================================================
+       USER IDENTITY MODAL (ON FIRST VISIT OR EDIT)
+  ====================================================================== -->
+  <div id="userModal" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 border border-slate-200">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xl shadow-sm shrink-0">
+          ⚡
+        </div>
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Identification collaborateur</h2>
+          <p class="text-xs text-slate-500">Réservation de bornes électriques / Agence de Chambéry</p>
+        </div>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">
+        Indiquez votre <strong>Prénom et Nom</strong>. Votre nom sera mémorisé sur ce navigateur pour vos prochaines visites.
+      </p>
+
+      <form id="userForm" class="space-y-4">
+        <div>
+          <label for="userNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Prénom &amp; Nom
+          </label>
+          <input
+            type="text"
+            id="userNameInput"
+            placeholder="Ex : Jean-Baptiste CHARLIN"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+          />
+        </div>
+
+        <div>
+          <p class="text-[11px] font-semibold text-slate-400 mb-1.5">Raccourcis rapides :</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onclick="selectPresetUser('Jean-Baptiste CHARLIN')"
+              class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-2.5 py-1.5 rounded-lg font-medium transition cursor-pointer"
+            >
+              Jean-Baptiste CHARLIN
+            </button>
+            <button
+              type="button"
+              onclick="selectPresetUser('William LAVAGNE')"
+              class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-2.5 py-1.5 rounded-lg font-medium transition cursor-pointer"
+            >
+              William LAVAGNE
+            </button>
+            <button
+              type="button"
+              onclick="selectPresetUser('Antoine KERN')"
+              class="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-2.5 py-1.5 rounded-lg font-medium transition cursor-pointer"
+            >
+              Antoine KERN
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+        >
+          Enregistrer et continuer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CUSTOM RESERVATION MODAL (30-MINUTE DURATION INCREMENTS)
+  ====================================================================== -->
+  <div id="bookingModal" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 border border-slate-200">
+      <div class="flex items-start justify-between gap-2 mb-4">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">Réserver une borne</h3>
+          <p id="modalDateLabel" class="text-xs font-semibold text-emerald-700"></p>
+        </div>
+        <button
+          type="button"
+          onclick="closeBookingModal()"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm transition cursor-pointer"
+          aria-label="Fermer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="bookingForm" class="space-y-4">
+        <!-- Station Selection -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Borne au sous-sol
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="station" value="35" class="peer sr-only" checked />
+              <div class="text-center py-2.5 px-2 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 font-bold text-xs sm:text-sm transition">
+                Place 35
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="station" value="36" class="peer sr-only" />
+              <div class="text-center py-2.5 px-2 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 font-bold text-xs sm:text-sm transition">
+                Place 36
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="station" value="37" class="peer sr-only" />
+              <div class="text-center py-2.5 px-2 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 font-bold text-xs sm:text-sm transition">
+                Place 37
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Start Time & 30-Min Duration -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="startTimeSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Heure de début
+            </label>
+            <select
+              id="startTimeSelect"
+              onchange="updateEndTimePreview()"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            ></select>
+          </div>
+
+          <div>
+            <label for="durationSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              Durée (tranches 30m)
+            </label>
+            <select
+              id="durationSelect"
+              onchange="updateEndTimePreview()"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="30">30 min (0h30)</option>
+              <option value="60">1h00</option>
+              <option value="90">1h30</option>
+              <option value="120" selected>2h00</option>
+              <option value="150">2h30</option>
+              <option value="180">3h00</option>
+              <option value="210">3h30</option>
+              <option value="240">4h00</option>
+              <option value="270">4h30</option>
+              <option value="300">5h00</option>
+              <option value="330">5h30</option>
+              <option value="360">6h00</option>
+              <option value="420">7h00</option>
+              <option value="480">8h00</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Calculated Time Range Preview -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between">
+          <span class="text-slate-600 font-medium">Créneau calculé :</span>
+          <span id="bookingTimePreview" class="font-bold text-slate-900 font-mono">--h-- → --h--</span>
+        </div>
+
+        <!-- Conflict / Validation Error Box -->
+        <div id="bookingError" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold p-3 rounded-xl"></div>
+
+        <div class="flex gap-2 pt-1">
+          <button
+            type="button"
+            onclick="closeBookingModal()"
+            class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition cursor-pointer"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer"
+          >
+            Valider
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION SCRIPT (REAL-TIME LOCAL DB + 5 WORKING DAYS + ACTIONS)
+  ====================================================================== -->
+  <script>
+    const STATIONS = [35, 36, 37];
+    const DAY_START_MIN = 7 * 60;  // 07h00
+    const DAY_END_MIN = 20 * 60;   // 20h00
+    const STORAGE_KEY_USER = 'chambery_bornes_user_v2';
+    const STORAGE_KEY_BOOKINGS = 'chambery_bornes_bookings_v2';
+
+    let currentUser = '';
+    let businessDays = [];
+    let selectedDayIndex = 0;
+    let bookings = [];
+
+    // Safe localStorage wrapper to avoid errors in restricted iframe sandboxes
+    function safeGetStorage(key, fallback = null) {
+      try {
+        const val = window.localStorage.getItem(key);
+        return val !== null ? val : fallback;
+      } catch (err) {
+        console.warn('Stockage local indisponible:', err);
+        return fallback;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+        return true;
+      } catch (err) {
+        console.warn('Écriture stockage local impossible:', err);
+        return false;
+      }
+    }
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function minutesToHHMM(totalMin) {
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
+    }
+
+    function getCurrentMinutesOfDay() {
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    // Returns strictly the next 5 working days (Monday to Friday, excluding Saturday & Sunday)
+    function computeNext5BusinessDays() {
+      const days = [];
+      const cursor = new Date();
+      cursor.setHours(0, 0, 0, 0);
+
+      const shortDays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+      const fullDays = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+      const shortMonths = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+      const todayISO = formatDateISO(new Date());
+
+      while (days.length < 5) {
+        const dow = cursor.getDay();
+        if (dow !== 0 && dow !== 6) {
+          const iso = formatDateISO(cursor);
+          days.push({
+            iso,
+            isToday: iso === todayISO,
+            shortDay: shortDays[dow],
+            fullDay: fullDays[dow],
+            dayNum: cursor.getDate(),
+            monthShort: shortMonths[cursor.getMonth()],
+            labelFull: `${fullDays[dow]} ${cursor.getDate()} ${shortMonths[cursor.getMonth()]}`
+          });
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return days;
+    }
+
+    // Load bookings from real-time store (starts completely empty with no demo data)
+    function loadBookings() {
+      try {
+        const raw = safeGetStorage(STORAGE_KEY_BOOKINGS, '[]');
+        const parsed = JSON.parse(raw);
+        bookings = Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        bookings = [];
+      }
+    }
+
+    function persistBookings() {
+      safeSetStorage(STORAGE_KEY_BOOKINGS, JSON.stringify(bookings));
+      renderAll();
+    }
+
+    // Sync across browser tabs in real time
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY_BOOKINGS) {
+        loadBookings();
+        renderAll();
+      } else if (event.key === STORAGE_KEY_USER) {
+        currentUser = event.newValue || '';
+        updateUserHeader();
+        renderAll();
+      }
+    });
+
+    // User Modal Management
+    function openUserModal() {
+      const modal = document.getElementById('userModal');
+      const input = document.getElementById('userNameInput');
+      input.value = currentUser;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 40);
+    }
+
+    function closeUserModal() {
+      const modal = document.getElementById('userModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectPresetUser(name) {
+      document.getElementById('userNameInput').value = name;
+    }
+
+    document.getElementById('userForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('userNameInput').value.trim();
+      if (!name) return;
+      currentUser = name;
+      safeSetStorage(STORAGE_KEY_USER, currentUser);
+      updateUserHeader();
+      closeUserModal();
+      renderAll();
+      showToast(`Bonjour ${currentUser}`, '👋');
+    });
+
+    function updateUserHeader() {
+      const display = document.getElementById('currentUserDisplay');
+      const avatar = document.getElementById('userAvatar');
+      if (currentUser) {
+        display.textContent = currentUser;
+        const parts = currentUser.split(/\s+/).filter(Boolean);
+        avatar.textContent = parts.length >= 2
+          ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+          : currentUser.slice(0, 2).toUpperCase();
+      } else {
+        display.textContent = 'Saisir votre nom';
+        avatar.textContent = '?';
+      }
+    }
+
+    // Conflict & Session Logic
+    function hasConflict(station, dateStr, startMin, endMin) {
+      return bookings.some(b =>
+        Number(b.station) === Number(station) &&
+        b.dateStr === dateStr &&
+        startMin < Number(b.endMin) &&
+        endMin > Number(b.startMin)
+      );
+    }
+
+    function getMyCurrentActiveSession() {
+      if (!currentUser) return null;
+      const todayISO = formatDateISO(new Date());
+      const nowMin = getCurrentMinutesOfDay();
+      return bookings.find(b =>
+        b.user.toLowerCase() === currentUser.toLowerCase() &&
+        b.dateStr === todayISO &&
+        nowMin >= Number(b.startMin) &&
+        nowMin < Number(b.endMin)
+      ) || null;
+    }
+
+    // PayByPhone / EasyPark style early release
+    function releaseMyCurrentBooking() {
+      const active = getMyCurrentActiveSession();
+      if (!active) return;
+
+      const nowMin = getCurrentMinutesOfDay();
+      if (nowMin <= Number(active.startMin) + 5) {
+        bookings = bookings.filter(b => b.id !== active.id);
+      } else {
+        bookings = bookings.map(b =>
+          b.id === active.id ? { ...b, endMin: Math.max(Number(b.startMin) + 30, nowMin) } : b
+        );
+      }
+      persistBookings();
+      showToast(`Place ${active.station} libérée immédiatement.`, '🔓');
+    }
+
+    // Quick 2h reservation as soon as possible
+    function quickBook2Hours() {
+      if (!currentUser) {
+        openUserModal();
+        return;
+      }
+
+      const active = getMyCurrentActiveSession();
+      if (active) {
+        showToast(`Vous avez déjà une session active sur la Place ${active.station} jusqu'à ${minutesToHHMM(active.endMin)}.`, '⚠️');
+        return;
+      }
+
+      const todayISO = formatDateISO(new Date());
+      const nowMin = getCurrentMinutesOfDay();
+      const startCandidate = Math.max(DAY_START_MIN, Math.floor(nowMin / 30) * 30);
+
+      for (let t = startCandidate; t <= DAY_END_MIN - 30; t += 30) {
+        const endT = Math.min(DAY_END_MIN, t + 120);
+        if (endT - t < 30) break;
+
+        for (const st of STATIONS) {
+          if (!hasConflict(st, todayISO, t, endT)) {
+            bookings.push({
+              id: 'RES-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              station: st,
+              user: currentUser,
+              dateStr: todayISO,
+              startMin: t,
+              endMin: endT
+            });
+            const todayIdx = businessDays.findIndex(d => d.iso === todayISO);
+            if (todayIdx !== -1) selectedDayIndex = todayIdx;
+            persistBookings();
+            showToast(`Place ${st} réservée de ${minutesToHHMM(t)} à ${minutesToHHMM(endT)}.`, '⚡');
+            return;
+          }
+        }
+      }
+
+      showToast("Aucun créneau disponible aujourd'hui sur les Places 35, 36 et 37.", '❌');
+    }
+
+    // Custom Booking Modal
+    function populateStartTimeSelect(defaultMin) {
+      const sel = document.getElementById('startTimeSelect');
+      sel.innerHTML = '';
+      for (let m = DAY_START_MIN; m < DAY_END_MIN; m += 30) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = minutesToHHMM(m);
+        if (m === defaultMin) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function openBookingModal(presetStation = 35, presetStartMin = null) {
+      if (!currentUser) {
+        openUserModal();
+        return;
+      }
+
+      const dayObj = businessDays[selectedDayIndex];
+      document.getElementById('modalDateLabel').textContent = `${dayObj.labelFull} • Sous-sol Agence de Chambéry`;
+      document.getElementById('bookingError').classList.add('hidden');
+
+      document.querySelectorAll('input[name="station"]').forEach(radio => {
+        radio.checked = Number(radio.value) === Number(presetStation);
+      });
+
+      let startMin = presetStartMin;
+      if (startMin === null) {
+        const roundedNow = Math.floor(getCurrentMinutesOfDay() / 30) * 30;
+        startMin = dayObj.isToday
+          ? Math.min(DAY_END_MIN - 60, Math.max(DAY_START_MIN, roundedNow))
+          : 9 * 60;
+      }
+
+      populateStartTimeSelect(startMin);
+      updateEndTimePreview();
+
+      const modal = document.getElementById('bookingModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBookingModal() {
+      const modal = document.getElementById('bookingModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateEndTimePreview() {
+      const startMin = Number(document.getElementById('startTimeSelect').value);
+      const duration = Number(document.getElementById('durationSelect').value);
+      const endMin = Math.min(DAY_END_MIN, startMin + duration);
+      document.getElementById('bookingTimePreview').textContent =
+        `${minutesToHHMM(startMin)} → ${minutesToHHMM(endMin)}`;
+    }
+
+    document.getElementById('bookingForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const station = Number(document.querySelector('input[name="station"]:checked').value);
+      const startMin = Number(document.getElementById('startTimeSelect').value);
+      const duration = Number(document.getElementById('durationSelect').value);
+      const endMin = Math.min(DAY_END_MIN, startMin + duration);
+      const dayObj = businessDays[selectedDayIndex];
+      const errBox = document.getElementById('bookingError');
+
+      if (endMin <= startMin) {
+        errBox.textContent = "L'heure de fin doit être supérieure à l'heure de début.";
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (hasConflict(station, dayObj.iso, startMin, endMin)) {
+        errBox.textContent = `Conflit : la Place ${station} est déjà réservée sur ce créneau.`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      bookings.push({
+        id: 'RES-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        station,
+        user: currentUser,
+        dateStr: dayObj.iso,
+        startMin,
+        endMin
+      });
+
+      persistBookings();
+      closeBookingModal();
+      showToast(`Place ${station} réservée (${minutesToHHMM(startMin)} - ${minutesToHHMM(endMin)})`, '✅');
+    });
+
+    function cancelBookingById(id) {
+      const target = bookings.find(b => b.id === id);
+      if (!target) return;
+      if (target.user.toLowerCase() !== currentUser.toLowerCase()) {
+        showToast("Vous ne pouvez supprimer que vos propres réservations.", '🔒');
+        return;
+      }
+      bookings = bookings.filter(b => b.id !== id);
+      persistBookings();
+      showToast(`Réservation sur la Place ${target.station} annulée.`, '🗑️');
+    }
+
+    // Tab Switching
+    function switchTab(tabName) {
+      const viewPlanning = document.getElementById('viewPlanning');
+      const viewLive = document.getElementById('viewLive');
+      const tabPlanning = document.getElementById('tabBtnPlanning');
+      const tabLive = document.getElementById('tabBtnLive');
+
+      if (tabName === 'planning') {
+        viewPlanning.classList.remove('hidden');
+        viewLive.classList.add('hidden');
+        tabPlanning.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        tabLive.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        viewPlanning.classList.add('hidden');
+        viewLive.classList.remove('hidden');
+        tabLive.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        tabPlanning.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+    }
+
+    // 5 Working Days Navigation
+    function selectBusinessDay(idx) {
+      if (idx < 0 || idx >= businessDays.length) return;
+      selectedDayIndex = idx;
+      renderAll();
+    }
+
+    function stepBusinessDay(delta) {
+      selectBusinessDay(selectedDayIndex + delta);
+    }
+
+    function renderBusinessDaysBar() {
+      const bar = document.getElementById('businessDaysBar');
+      bar.innerHTML = '';
+
+      document.getElementById('prevDayBtn').disabled = selectedDayIndex === 0;
+      document.getElementById('nextDayBtn').disabled = selectedDayIndex === businessDays.length - 1;
+
+      businessDays.forEach((day, idx) => {
+        const active = idx === selectedDayIndex;
+        const count = bookings.filter(b => b.dateStr === day.iso).length;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectBusinessDay(idx);
+        btn.className = active
+          ? 'flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-emerald-600 text-white shadow-sm transition cursor-pointer'
+          : 'flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 text-slate-700 transition cursor-pointer';
+
+        btn.innerHTML = `
+          <span class="text-[10px] font-bold uppercase tracking-wider ${active ? 'text-emerald-100' : 'text-slate-400'}">
+            ${day.isToday ? "Auj." : day.shortDay}
+          </span>
+          <span class="text-sm sm:text-base font-extrabold leading-tight">${day.dayNum}</span>
+          <span class="text-[10px] ${active ? 'text-emerald-100' : 'text-slate-500'}">${day.monthShort}</span>
+          <span class="mt-1 w-1.5 h-1.5 rounded-full ${count > 0 ? (active ? 'bg-white' : 'bg-emerald-500') : 'bg-transparent'}"></span>
+        `;
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderPlanningTable() {
+      const dayObj = businessDays[selectedDayIndex];
+      document.getElementById('planningHeaderTitle').textContent =
+        `Planning — ${dayObj.labelFull}${dayObj.isToday ? " (Aujourd'hui)" : ""}`;
+
+      const tbody = document.getElementById('planningTableBody');
+      tbody.innerHTML = '';
+      const nowMin = getCurrentMinutesOfDay();
+
+      for (let m = DAY_START_MIN; m < DAY_END_MIN; m += 30) {
+        const isHour = m % 60 === 0;
+        const isNow = dayObj.isToday && nowMin >= m && nowMin < m + 30;
+
+        const tr = document.createElement('tr');
+        tr.className = isNow
+          ? 'bg-amber-50/70'
+          : (isHour ? 'bg-white' : 'bg-slate-50/50');
+
+        const tdHour = document.createElement('td');
+        tdHour.className = `py-2 px-3 font-mono border-r border-slate-200 whitespace-nowrap ${
+          isNow
+            ? 'font-extrabold text-amber-800'
+            : (isHour ? 'font-bold text-slate-800' : 'text-slate-400 text-[11px]')
+        }`;
+        tdHour.innerHTML = `${minutesToHHMM(m)}${isNow ? ' <span class="ml-1 text-[10px] font-sans font-bold bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded">En cours</span>' : ''}`;
+        tr.appendChild(tdHour);
+
+        STATIONS.forEach((station, idx) => {
+          const td = document.createElement('td');
+          td.className = `p-1 ${idx < STATIONS.length - 1 ? 'border-r border-slate-200' : ''}`;
+
+          const booking = bookings.find(b =>
+            Number(b.station) === station &&
+            b.dateStr === dayObj.iso &&
+            m >= Number(b.startMin) &&
+            m < Number(b.endMin)
+          );
+
+          if (booking) {
+            const isMine = currentUser && booking.user.toLowerCase() === currentUser.toLowerCase();
+            const isStart = m === Number(booking.startMin);
+
+            const box = document.createElement('div');
+            box.className = isMine
+              ? 'bg-indigo-600 text-white rounded-lg px-2 py-1.5 flex items-center justify-between gap-1'
+              : 'bg-rose-500 text-white rounded-lg px-2 py-1.5 flex items-center justify-between gap-1';
+
+            if (isStart) {
+              box.innerHTML = `
+                <div class="min-w-0">
+                  <div class="font-bold text-[11px] truncate">${escapeHtml(booking.user)}</div>
+                  <div class="text-[10px] opacity-90 font-mono">${minutesToHHMM(Number(booking.startMin))} - ${minutesToHHMM(Number(booking.endMin))}</div>
+                </div>
+                ${isMine ? `<button type="button" onclick="cancelBookingById('${booking.id}')" title="Annuler la réservation" class="shrink-0 bg-white/20 hover:bg-white/30 text-white rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer">✕</button>` : ''}
+              `;
+            } else {
+              box.innerHTML = `<span class="text-[10px] opacity-85 truncate">↳ ${escapeHtml(booking.user)}</span>`;
+            }
+            td.appendChild(box);
+          } else {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.onclick = () => openBookingModal(station, m);
+            btn.className = 'w-full py-1.5 px-2 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/40 hover:bg-emerald-100 hover:border-emerald-500 text-emerald-700 font-semibold text-[11px] transition cursor-pointer';
+            btn.textContent = '+ Libre';
+            td.appendChild(btn);
+          }
+
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderLiveCards() {
+      const container = document.getElementById('liveCardsContainer');
+      container.innerHTML = '';
+
+      const todayISO = formatDateISO(new Date());
+      const nowMin = getCurrentMinutesOfDay();
+
+      STATIONS.forEach(station => {
+        const current = bookings.find(b =>
+          Number(b.station) === station &&
+          b.dateStr === todayISO &&
+          nowMin >= Number(b.startMin) &&
+          nowMin < Number(b.endMin)
+        );
+
+        const next = bookings
+          .filter(b => Number(b.station) === station && b.dateStr === todayISO && Number(b.startMin) > nowMin)
+          .sort((a, b) => Number(a.startMin) - Number(b.startMin))[0];
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-slate-200 bg-slate-50/60 p-4 flex flex-col justify-between gap-3';
+
+        if (current) {
+          const remaining = Math.max(0, Number(current.endMin) - nowMin);
+          const soonFree = remaining <= 30;
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-sm sm:text-base font-extrabold text-slate-900">Place ${station}</span>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${soonFree ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}">
+                  ${soonFree ? 'Bientôt libre' : 'Occupée'}
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(current.user)}</p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Fin à <strong>${minutesToHHMM(Number(current.endMin))}</strong> • Reste ${remaining} min
+              </p>
+            </div>
+            <button type="button" onclick="openBookingModal(${station}, ${Number(current.endMin)})" class="w-full py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs transition cursor-pointer">
+              Réserver dès ${minutesToHHMM(Number(current.endMin))}
+            </button>
+          `;
+        } else {
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-sm sm:text-base font-extrabold text-slate-900">Place ${station}</span>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  Disponible
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-emerald-700">Borne libre au sous-sol</p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ${next ? `Prochain créneau : ${minutesToHHMM(Number(next.startMin))} (${escapeHtml(next.user)})` : "Libre aujourd'hui"}
+              </p>
+            </div>
+            <button type="button" onclick="openBookingModal(${station})" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition cursor-pointer">
+              Réserver la Place ${station}
+            </button>
+          `;
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderActiveSessionBanner() {
+      const active = getMyCurrentActiveSession();
+      const textEl = document.getElementById('activeSessionText');
+      const iconBox = document.getElementById('sessionIconBox');
+      const releaseBtn = document.getElementById('releaseEarlyBtn');
+      const quickBtn = document.getElementById('quickBookBtn');
+
+      if (active) {
+        const rem = Math.max(0, Number(active.endMin) - getCurrentMinutesOfDay());
+        textEl.innerHTML = `<span class="text-emerald-700">Place ${active.station}</span> • Fin prévue à ${minutesToHHMM(Number(active.endMin))} (${rem} min restantes)`;
+        iconBox.className = 'w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0';
+        releaseBtn.classList.remove('hidden');
+        releaseBtn.classList.add('flex');
+        quickBtn.classList.add('hidden');
+      } else {
+        textEl.textContent = 'Aucune charge en cours sur Place 35, 36 ou 37';
+        iconBox.className = 'w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-lg shrink-0';
+        releaseBtn.classList.add('hidden');
+        releaseBtn.classList.remove('flex');
+        quickBtn.classList.remove('hidden');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderBusinessDaysBar();
+      renderPlanningTable();
+      renderLiveCards();
+      renderActiveSessionBanner();
+    }
+
+    function showToast(message, icon = '✅') {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3600);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('liveClock').textContent =
+        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // Initialization
+    (function init() {
+      businessDays = computeNext5BusinessDays();
+      currentUser = safeGetStorage(STORAGE_KEY_USER, '');
+      loadBookings();
+      updateUserHeader();
+      updateClock();
+      renderAll();
+
+      if (!currentUser) {
+        openUserModal();
+      }
+
+      setInterval(() => {
+        updateClock();
+        renderActiveSessionBanner();
+        renderLiveCards();
+      }, 30000);
+    })();
+  </script>
+</body>
+</html>
